@@ -1,0 +1,186 @@
+ex 6 
+
+hdfs site
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<configuration>
+    <!-- Replication factor: 1 for single-node setup -->
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+    </property>
+
+    <!-- Directory for NameNode metadata -->
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:/home/yourusername/hadoop-3.3.1/data/namenode</value>
+    </property>
+
+    <!-- Directory for DataNode block storage -->
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:/home/yourusername/hadoop-3.3.1/data/datanode</value>
+    </property>
+</configuration>
+
+core site
+
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<configuration>
+    <!-- Default filesystem URI -->
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://localhost:9000</value>
+    </property>
+</configuration>
+
+
+mapred site
+
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<configuration>
+    <!-- Job Tracker configuration (deprecated in Hadoop 2.x+, replaced by YARN) -->
+    <property>
+        <name>mapreduce.jobtracker.address</name>
+        <value>localhost:54311</value>
+    </property>
+</configuration>
+
+yarn site
+
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+
+<configuration>
+    <!-- Enable MapReduce shuffle service on NodeManager -->
+    <property>
+        <name>yarn.nodemanager.aux-services</name>
+        <value>mapreduce_shuffle</value>
+    </property>
+
+    <!-- Shuffle handler class for MapReduce jobs -->
+    <property>
+        <name>yarn.nodemanager.aux-services.mapreduce.shuffle.class</name>
+        <value>org.apache.hadoop.mapred.ShuffleHandler</value>
+    </property>
+
+    <!-- Site-specific YARN configuration properties go here -->
+</configuration>
+
+
+ex 7
+
+with Hadoop
+import java.io.IOException;
+import java.util.StringTokenizer;
+
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+
+public class WordCount {
+
+    // Mapper class
+    public static class TokenizerMapper
+            extends Mapper<Object, Text, Text, IntWritable> {
+
+        private final static IntWritable one = new IntWritable(1);
+        private Text word = new Text();
+
+        @Override
+        public void map(Object key, Text value, Context context)
+                throws IOException, InterruptedException {
+            StringTokenizer itr = new StringTokenizer(value.toString());
+            while (itr.hasMoreTokens()) {
+                word.set(itr.nextToken());
+                context.write(word, one);
+            }
+        }
+    }
+
+    // Reducer class
+    public static class IntSumReducer
+            extends Reducer<Text, IntWritable, Text, IntWritable> {
+
+        private IntWritable result = new IntWritable();
+
+        @Override
+        public void reduce(Text key, Iterable<IntWritable> values,
+                           Context context) throws IOException, InterruptedException {
+            int sum = 0;
+            for (IntWritable val : values) {
+                sum += val.get();
+            }
+            result.set(sum);
+            context.write(key, result);
+        }
+    }
+
+    // Driver code
+    public static void main(String[] args) throws Exception {
+        Configuration conf = new Configuration();
+        Job job = Job.getInstance(conf, "word count");
+
+        job.setJarByClass(WordCount.class);
+        job.setMapperClass(TokenizerMapper.class);
+        job.setCombinerClass(IntSumReducer.class);
+        job.setReducerClass(IntSumReducer.class);
+
+        job.setOutputKeyClass(Text.class);
+        job.setOutputValueClass(IntWritable.class);
+
+        FileInputFormat.addInputPath(job, new Path(args[0]));
+        FileOutputFormat.setOutputPath(job, new Path(args[1]));
+
+        System.exit(job.waitForCompletion(true) ? 0 : 1);
+    }
+}
+
+without
+
+package wordcount;
+
+import java.io.*;
+import java.util.*;
+
+public class WordCount {
+
+    public static void main(String[] args) throws Exception {
+
+        Scanner sc = new Scanner(new File("sample.txt"));
+
+        HashMap<String, Integer> count = new HashMap<String, Integer>();
+
+        while (sc.hasNext()) {
+            String w = sc.next();
+
+            if (count.containsKey(w)) {
+                int c = count.get(w);
+                count.put(w, c + 1);
+            } else {
+                count.put(w, 1);
+            }
+        }
+
+        sc.close();
+
+        FileWriter fw = new FileWriter("output.txt");
+
+        for (String w : count.keySet()) {
+            fw.write(w + ":" + count.get(w) + "\n");
+        }
+
+        fw.close();
+    }
+} 
